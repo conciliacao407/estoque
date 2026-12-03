@@ -209,7 +209,7 @@ details.novo-prod summary{cursor:pointer;font-weight:600;font-size:12.5px;color:
   </nav>
   <div class="side-foot">
     <span id="connState">conectando ao banco…</span>
-    <div style="opacity:.6;margin-top:4px">Supabase · 4 lojas · <span id="versao">v2026-12-03c</span></div>
+    <div style="opacity:.6;margin-top:4px">Supabase · 4 lojas · <span id="versao">v2026-12-03d</span></div>
   </div>
 </aside>
 <div class="content">
@@ -395,7 +395,7 @@ details.novo-prod summary{cursor:pointer;font-weight:600;font-size:12.5px;color:
     <div class="card-h"><h2 id="cmTLoja">— por empresa</h2>
       <div class="sp"><label class="f" style="color:var(--ink)"><span>tenho na prateleira (total, contado)</span><input type="number" id="cmTenho" value="0" min="0" style="width:110px;font-weight:800;font-size:16px"></label>
         <label class="f inl"><input type="checkbox" id="cmPelaVenda"> ratear pela venda</label>
-        <div class="cm-kv"><span>precisa ter <b id="cmKPrecisa">0</b></span><span>a caminho <b id="cmKCam">0</b></span><span style="color:var(--accent-ink)">pedir <b id="cmKPedir">0</b></span></div></div></div>
+        <div class="cm-kv"><span title="passe o mouse: morto + vivo + sem lançar">precisa ter <b id="cmKPrecisa">0</b></span><span>a caminho <b id="cmKCam">0</b></span><span style="color:var(--accent-ink)">pedir <b id="cmKPedir">0</b></span></div></div></div>
     <div class="tbl-wrap"><table id="tblComprarLoja"></table></div>
     <div class="card-b"><div class="frow" style="justify-content:space-between">
       <div class="note" style="margin:0;max-width:760px">A prateleira é uma só: você digita o <b>total contado</b>. A plataforma reparte entre as empresas na proporção do <b>saldo na conta</b> (entrou − saiu de cada uma); na 1ª contagem, ou se alguma loja que vende estiver negativa, reparte pela <b>venda</b>. Daí <b>pedir</b> = precisa ter − tenho − a caminho − já pedido, por empresa, em pacotes inteiros · quem não vendeu não compra.</div>
@@ -2379,7 +2379,7 @@ function cmCalc(pid){
   const _mx=embDe(pid).mult||1; const extraT=Math.ceil(vd.tot*J.semLanc/_mx)*_mx; /* variável: dias sem lançar venda, em pacotes inteiros */
   const vivoT=vv.v+extraT; const precisaT=vd.tot>0?fx.v+vivoT:0;
   const cam=aCaminhoDe(pid).out, jp=jaPedido(pid); const _m=embDe(pid).mult||1;
-  const linhas=EMPRESAS.map(emp=>{ const v=vd.por[emp]||0; const share=vd.tot>0?v/vd.tot:0; const morto=Math.round(fx.v*share); const vivo=Math.round(vv.v*share)+Math.ceil(v*J.semLanc); const precisa=v>0?morto+vivo:0; return {emp,v,share,morto,vivo,precisa,saldo:saldoEmpDe(pid,emp),cam:cam[emp]||0,pend:jp[emp]||0}; });
+  const linhas=EMPRESAS.map(emp=>{ const v=vd.por[emp]||0; const share=vd.tot>0?v/vd.tot:0; const morto=Math.round(fx.v*share/_m)*_m; const vivo=Math.round(vv.v*share/_m)*_m+Math.ceil(v*J.semLanc/_m)*_m; const precisa=v>0?morto+vivo:0; return {emp,v,share,morto,vivo,precisa,saldo:saldoEmpDe(pid,emp),cam:cam[emp]||0,pend:jp[emp]||0}; });
   return {pid,J,d,vd,fixo:fx,vivo:vv,extraT,vivoT,precisaT,linhas,_m,camT:Object.values(cam).reduce((a,b)=>a+b,0),pendT:Object.values(jp).reduce((a,b)=>a+b,0)};
 }
 function cmRateio(pid,totalUn,forcaVenda){ const r=cmCalc(pid); const C=(S.contagens||{})[pid]; const vend=r.linhas.map(l=>Math.max(0,l.v)); const sal=r.linhas.map(l=>Math.max(0,l.saldo)); const negVendendo=r.linhas.some(l=>l.v>0&&l.saldo<0); const porSaldo=!forcaVenda&&!!C&&!negVendendo&&sal.some(x=>x>0); const base=porSaldo?sal:vend; const soma=base.reduce((a,b)=>a+b,0); const _m=r._m; const tp=Math.max(0,Math.round(totalUn/_m)); const out={}; let usados=0; const restos=[]; r.linhas.forEach((l,k)=>{ const ex=soma?tp*base[k]/soma:0; const v=Math.floor(ex); out[l.emp]=v*_m; usados+=v; restos.push([ex-v,l.emp]); }); restos.sort((a,b)=>b[0]-a[0]); let sobra=tp-usados; for(const [,e] of restos){ if(sobra<=0) break; out[e]+=_m; sobra--; } return {out,porSaldo,fatia:r.linhas.map((l,k)=>soma?base[k]/soma:0)}; }
@@ -2413,7 +2413,7 @@ function renderComprarLoja(){
   const inp=$('cmTenho'); if(S.cmTenhoPid!==pid||inp.value===''){ const sal=Math.max(0,r.linhas.reduce((a,l)=>a+l.saldo,0)); inp.value=Math.round(sal/_m); S.cmTenhoPid=pid; }
   const totalUn=Math.max(0,(+inp.value||0))*_m; const rt=cmRateio(pid,totalUn,$('cmPelaVenda').checked);
   let pedirT=0; const linhas=r.linhas.map((l,k)=>{ const tenho=rt.out[l.emp]||0; const pedir=l.v>0?Math.max(0,Math.ceil((l.precisa-tenho-l.cam-l.pend)/_m)*_m):0; pedirT+=pedir; return Object.assign({},l,{tenho,pedir,fatia:rt.fatia[k]}); });
-  $('cmKPrecisa').textContent=cmQ(pid,r.precisaT); $('cmKCam').textContent=cmQ(pid,r.camT); $('cmKPedir').textContent=cmQ(pid,pedirT)+' '+e.plural;
+  $('cmKPrecisa').textContent=cmQ(pid,r.precisaT); $('cmKPrecisa').title=`morto ${cmQ(pid,r.fixo.v)} + vivo ${cmQ(pid,r.vivo.v)}${r.extraT?' + sem lançar '+cmQ(pid,r.extraT):''}`; $('cmKCam').textContent=cmQ(pid,r.camT); $('cmKPedir').textContent=cmQ(pid,pedirT)+' '+e.plural;
   let h=`<tr><th>Loja</th><th class="r">vende/dia</th><th class="r">precisa ter</th><th class="r" title="entrou − saiu na conta dessa empresa${C?' desde a contagem de '+fmtData(C.data):''}">saldo na conta</th><th class="r">rateio (${rt.porSaldo?'pelo saldo':'pela venda'})</th><th class="r">tenho (rateado)</th><th class="r">a caminho</th><th class="r">já pedido</th><th class="r">pedir</th><th>situação</th></tr>`;
   for(const l of linhas){ const [sit]=cmSit(l); h+=`<tr><td><span class="chip emp-${esc(l.emp)}">${esc(l.emp)}</span></td><td class="r num">${l.v?cmQ(pid,l.v):'—'}</td><td class="r num">${l.v?cmQ(pid,l.precisa):'—'}</td><td class="r num ${l.saldo<0?'neg':''}">${l.saldo?cmQ(pid,l.saldo):'—'}</td><td class="r num">${Math.round(l.fatia*100)}%</td><td class="r num"><b>${l.v?cmQ(pid,l.tenho):'—'}</b></td><td class="r num">${l.cam?cmQ(pid,l.cam):'—'}</td><td class="r num">${l.pend?cmQ(pid,l.pend):'—'}</td><td class="r num cm-pedir ${l.pedir?'':'cm-zero'}">${l.v?(l.pedir?cmQ(pid,l.pedir)+' '+e.plural:'0'):'—'}</td><td>${sit}</td></tr>`; }
   h+=`<tr class="cm-tot"><td>Total</td><td class="r num">${cmQ(pid,r.vd.tot)}</td><td class="r num">${cmQ(pid,r.precisaT)}</td><td></td><td></td><td class="r num">${cmQ(pid,totalUn)}</td><td class="r num">${cmQ(pid,r.camT)}</td><td class="r num">${cmQ(pid,r.pendT)}</td><td class="r num">${cmQ(pid,pedirT)} ${e.plural}</td><td></td></tr>`;
@@ -2437,6 +2437,7 @@ function renderFase(){ const t=$('tblFase'); if(!t) return; const sp=$('fsProd')
 }
 /* ---- eventos da aba Comprar / Novo anúncio / Fase ---- */
 document.addEventListener('input', e=>{ const el=e.target; if(!el||!el.id&&!el.classList) return;
+  if(el.id==='dsTenho'){ try{ const pid=document.getElementById('pdProd').value; if(!pid) return; const m=embDe(pid).mult||1; const tenhoUn=Math.max(0,Math.round(Number(el.value)||0))*m; const cm=cmCalc(pid); const rt=cmRateio(pid,tenhoUn,false); const sug=cm.linhas.reduce((a,l)=>a+(l.v>0?Math.max(0,Math.ceil((l.precisa-(rt.out[l.emp]||0)-l.cam-l.pend)/m)):0),0); const qt=document.getElementById('dsTotal'); if(qt) qt.value=sug||''; }catch(_){ } return; }
   if(el.id==='qComprar'){ renderComprar(); return; }
   if(el.id==='cmTenho'){ renderComprarLoja(); return; }
   if(el.id==='naUn'){ renderNovoAnuncio(); return; }
@@ -2505,7 +2506,7 @@ function xlsVinculosCompleto(){
 }
 document.addEventListener('click', e=>{ if(e.target.closest('#btnXlsVinc')) xlsVinculosCompleto(); });
 document.addEventListener('input', e=>{ const el=e.target; if(!el.id&&!el.classList) return;
-  if(el.classList.contains('ds-aloc')){ const t=document.getElementById('dsSoma'); if(t) t.textContent=fmt([...document.querySelectorAll('.ds-aloc')].reduce((a,i)=>a+(Number(i.value)||0),0)); return; }
+  if(el.classList.contains('ds-aloc')){ try{ const pid=document.getElementById('pdProd').value; const m=embDe(pid).mult||1; let faltaT=0, totT=0; document.querySelectorAll('.ds-aloc').forEach(i=>{ const f=+i.dataset.falta||0, v=Math.round(Number(i.value)||0); faltaT+=f; totT+=v; const d=v*m-f; const cell=i.closest('tr').querySelector('.ds-dif'); if(cell){ cell.textContent=(d>0?'+':'')+(m>1?fmt(d/m):fmt(d)); cell.style.color=d>0?'var(--warn)':d<0?'var(--danger)':'var(--accent-ink)'; } }); const dt=document.getElementById('dsDifTot'); if(dt){ const d=totT*m-faltaT; dt.innerHTML='<b>'+(d>0?'+':'')+(m>1?fmt(d/m):fmt(d))+'</b>'; dt.style.color=d>0?'var(--warn)':d<0?'var(--danger)':'var(--accent-ink)'; } }catch(_){ } const t=document.getElementById('dsSoma'); if(t) t.textContent=fmt([...document.querySelectorAll('.ds-aloc')].reduce((a,i)=>a+(Number(i.value)||0),0)); return; }
   if(el.classList.contains('cp-pedir')){ const t=document.getElementById('cpTotal'); if(t) t.value=[...document.querySelectorAll('.cp-pedir')].reduce((a,i)=>a+(Number(i.value)||0),0); return; }
   if(el.id==='cpTotal'){ const ins=[...document.querySelectorAll('.cp-pedir')]; const tot=Math.max(0,Math.round(Number(el.value)||0)); const pre=ins.map(i=>Number(i.dataset.precisa)||0); let soma=pre.reduce((a,b)=>a+b,0); const base=soma>0?pre:ins.map(i=>1); soma=base.reduce((a,b)=>a+b,0); let usados=0; const restos=[]; ins.forEach((i,k)=>{ const ex=tot*base[k]/soma; const v=Math.floor(ex); i.value=v; usados+=v; restos.push([ex-v,i]); }); restos.sort((a,b)=>b[0]-a[0]); let sobra=tot-usados; for(const [,i] of restos){ if(sobra<=0) break; i.value=Number(i.value)+1; sobra--; } return; }
 });
@@ -2539,19 +2540,23 @@ document.addEventListener('click', async e=>{
   if(us){ const q=document.getElementById('pdQtd'), emp=document.getElementById('pdEmp'), pid=document.getElementById('pdProd').value; if(q) q.value=Math.ceil(Number(us.dataset.q)/embDe(pid).mult); if(emp) emp.value=us.dataset.emp; return; }
   if(e.target.closest('#dsCalc')){
     const pid=document.getElementById('pdProd').value; const msg=document.getElementById('pdMsg'); if(!pid){ msg.innerHTML='<div class="msg bad">Escolha o produto.</div>'; return; }
-    const tot=Math.round(Number(document.getElementById('dsTotal').value)||0); if(!(tot>0)){ msg.innerHTML='<div class="msg bad">Digite o total.</div>'; return; }
     const e2=embDe(pid); const m=e2.mult||1; const pl=e2.plural||'un';
     const tenhoUn=Math.max(0,Math.round(Number((document.getElementById('dsTenho')||{}).value)||0))*m;
     const cm=cmCalc(pid); const rt=cmRateio(pid,tenhoUn,false);
     const lin=cm.linhas.filter(l=>!S.empSel||S.empSel==='Todas'||l.emp===S.empSel).map(l=>Object.assign({},l,{tenho:rt.out[l.emp]||0}));
     lin.forEach(l=>{ l.falta=l.v>0?Math.max(0,l.precisa-l.tenho-l.cam-l.pend):0; });
+    const faltaTot=lin.reduce((a,l)=>a+l.falta,0);
+    let tot=Math.round(Number(document.getElementById('dsTotal').value)||0);
+    if(!(tot>0)){ tot=Math.ceil(faltaTot/m); document.getElementById('dsTotal').value=tot||''; if(!(tot>0)){ msg.innerHTML='<div class="msg warn">Nenhuma loja está em falta com esse "tenho em casa" — nada a comprar. Se quiser comprar mesmo assim, digite em "Quero comprar".</div>'; document.getElementById('dsBox').innerHTML=''; return; } }
     let base=lin.map(l=>l.falta); let porFalta=true; if(base.reduce((a,b)=>a+b,0)<=0){ base=lin.map(l=>Math.max(0,l.v)); porFalta=false; }
     let soma=base.reduce((a,b)=>a+b,0); const usar=soma>0?base:lin.map(()=>1); soma=usar.reduce((a,b)=>a+b,0);
     let usados=0; const restos=[]; const aloc=lin.map((l,k)=>{ const ex=tot*usar[k]/soma; const v=Math.floor(ex); usados+=v; restos.push([ex-v,k]); return v; });
     restos.sort((a,b)=>b[0]-a[0]); let sobra=tot-usados; for(const [,k] of restos){ if(sobra<=0) break; aloc[k]++; sobra--; }
     const q=v=>m>1?fmt(v/m):fmt(v);
     const box=document.getElementById('dsBox');
-    box.innerHTML=`<table style="margin-top:8px;width:100%"><tr><th>Loja</th><th class="r">vende/dia</th><th class="r">precisa ter</th><th class="r">tenho (rateado ${rt.porSaldo?'pelo saldo':'pela venda'})</th><th class="r">a caminho</th><th class="r">falta</th><th class="r">fatia</th><th class="r"><b>recebe</b> (${esc(pl)})</th></tr>${lin.map((l,k)=>`<tr><td><span class="chip emp-${esc(l.emp)}">${esc(l.emp)}</span></td><td class="r num">${l.v?q(l.v):'—'}</td><td class="r num">${l.v?q(l.precisa):'—'}</td><td class="r num"><b>${l.v?q(l.tenho):'—'}</b></td><td class="r num">${l.cam?q(l.cam):'—'}</td><td class="r num">${l.falta?q(l.falta):'—'}</td><td class="r num">${soma?Math.round(usar[k]/soma*100):0}%</td><td class="r"><input type="number" class="ds-aloc" data-emp="${esc(l.emp)}" value="${aloc[k]}" min="0" step="1" style="width:80px;text-align:right"></td></tr>`).join('')}<tr style="background:var(--surface2)"><td><b>Total</b></td><td class="r num">${q(cm.vd.tot)}</td><td class="r num">${q(cm.precisaT)}</td><td class="r num">${q(tenhoUn)}</td><td class="r num">${q(cm.camT)}</td><td class="r num">${q(lin.reduce((a,l)=>a+l.falta,0))}</td><td></td><td class="r num"><b id="dsSoma">${fmt(tot)}</b> ${esc(pl)}</td></tr></table>
+    const difTot=tot*m-faltaTot; const difTxt=v=>(v>0?'+':'')+q(v); const difCor=v=>v>0?'var(--warn)':v<0?'var(--danger)':'var(--accent-ink)';
+    box.innerHTML=`<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface2);display:flex;gap:18px;flex-wrap:wrap;align-items:center"><span>tenho em casa <b>${q(tenhoUn)}</b></span><span>precisa ter <b>${q(cm.precisaT)}</b></span><span>a caminho <b>${q(cm.camT)}</b></span><span>já pedido <b>${q(cm.pendT)}</b></span><span>faltava <b>${q(faltaTot)}</b></span><span>comprando <b>${fmt(tot)}</b> ${esc(pl)}</span><span style="color:${difCor(difTot)};font-weight:800">${difTot>0?'a mais':difTot<0?'a menos':'na medida'} ${difTot?difTxt(difTot):''} ${difTot?esc(pl):''}</span></div>
+    <table style="margin-top:8px;width:100%"><tr><th>Loja</th><th class="r">vende/dia</th><th class="r">precisa ter</th><th class="r">tenho (rateado ${rt.porSaldo?'pelo saldo':'pela venda'})</th><th class="r">a caminho</th><th class="r">já pedido</th><th class="r">falta</th><th class="r">fatia</th><th class="r"><b>recebe</b> (${esc(pl)})</th><th class="r">a mais / a menos</th></tr>${lin.map((l,k)=>{ const d=aloc[k]*m-l.falta; return `<tr><td><span class="chip emp-${esc(l.emp)}">${esc(l.emp)}</span></td><td class="r num">${l.v?q(l.v):'—'}</td><td class="r num">${l.v?q(l.precisa):'—'}</td><td class="r num"><b>${l.v?q(l.tenho):'—'}</b></td><td class="r num">${l.cam?q(l.cam):'—'}</td><td class="r num">${l.pend?q(l.pend):'—'}</td><td class="r num">${l.falta?q(l.falta):'—'}</td><td class="r num">${soma?Math.round(usar[k]/soma*100):0}%</td><td class="r"><input type="number" class="ds-aloc" data-emp="${esc(l.emp)}" data-falta="${l.falta}" value="${aloc[k]}" min="0" step="1" style="width:80px;text-align:right"></td><td class="r num ds-dif" style="color:${difCor(d)}">${l.v||aloc[k]?difTxt(d):'—'}</td></tr>`; }).join('')}<tr style="background:var(--surface2)"><td><b>Total</b></td><td class="r num">${q(cm.vd.tot)}</td><td class="r num">${q(cm.precisaT)}</td><td class="r num">${q(tenhoUn)}</td><td class="r num">${q(cm.camT)}</td><td class="r num">${q(cm.pendT)}</td><td class="r num">${q(faltaTot)}</td><td></td><td class="r num"><b id="dsSoma">${fmt(tot)}</b> ${esc(pl)}</td><td class="r num" id="dsDifTot" style="color:${difCor(difTot)}"><b>${difTxt(difTot)}</b></td></tr></table>
     <div style="display:flex;gap:6px;margin-top:8px;justify-content:flex-end"><button class="btn sm sec" id="dsFechar">fechar</button><button class="btn sm" id="dsCriar">Criar pedidos (pendentes)</button></div>${porFalta?'':'<div class="msg warn" style="margin-top:6px">Nenhuma loja está em falta — dividi pela venda de cada uma.</div>'}`;
     return;
   }
