@@ -85,6 +85,14 @@ body[data-emp]:not([data-emp="Todas"]) .brand h1 .logo{background:var(--accent)}
 .tab:hover{background:var(--side-hi);color:var(--side-on)}
 .tab.on{background:var(--accent);color:#fff}
 .tab .badge{margin-left:auto}
+.cm-prod{cursor:pointer}.cm-prod:hover td{background:var(--surface2)}.cm-prod.sel td{background:var(--accent-soft)}
+.cm-tot td{background:var(--surface2);font-weight:700}.cm-pedir{font-weight:800;font-size:14.5px}.cm-zero{color:var(--muted);font-weight:500}
+.cm-kv{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;align-items:center}.cm-kv b{font-size:16px;font-family:"Archivo"}
+.cm-big{font-size:20px;font-weight:700;font-family:"Archivo"}.cm-tag{font-size:11px;color:var(--muted);background:var(--surface2);padding:2px 7px;border-radius:6px}
+.tile[title]{cursor:help}.tile[title]:hover{border-color:var(--accent)}
+.cm-fixo{width:80px;text-align:right;font-weight:700}
+.ap-dia td{background:var(--surface2);border-top:2px solid var(--line2)}
+.f.inl{flex-direction:row;align-items:center;gap:6px;color:var(--ink)}
 .tab .badge{display:inline-block;min-width:18px;text-align:center;background:var(--warn);color:var(--chip-ink);border-radius:9px;font-size:11px;padding:0 5px;margin-left:6px;font-weight:600}
 .tab .badge:empty{display:none}
 
@@ -183,6 +191,7 @@ details.novo-prod summary{cursor:pointer;font-weight:600;font-size:12.5px;color:
     <button class="loja" data-emp="MEK"><span class="dot" style="background:#D63C8B"></span>MEK</button>
   </div>
   <nav class="tabs" id="tabs">
+    <button class="tab" data-t="comprar"><span class="ico">🛍️</span>Comprar</button>
     <button class="tab" data-t="pedidos"><span class="ico">🧾</span>Pedidos <span class="badge" id="bPed"></span></button>
     <button class="tab" data-t="aprovados"><span class="ico">✅</span>Aprovados</button>
     <button class="tab" data-t="recebidos"><span class="ico">🚚</span>Recebidos</button>
@@ -195,11 +204,12 @@ details.novo-prod summary{cursor:pointer;font-weight:600;font-size:12.5px;color:
     <button class="tab" data-t="margem"><span class="ico">💰</span>Margem</button>
     <button class="tab" data-t="entradas"><span class="ico">📥</span>Entradas</button>
     <button class="tab" data-t="importar"><span class="ico">⬆️</span>Importar</button>
+    <button class="tab" data-t="fase"><span class="ico">🚀</span>Fase <span class="badge" id="bFase"></span></button>
     <button class="tab" data-t="orientacao"><span class="ico">📖</span>Orientação</button>
   </nav>
   <div class="side-foot">
     <span id="connState">conectando ao banco…</span>
-    <div style="opacity:.6;margin-top:4px">Supabase · 4 lojas · <span id="versao">v2026-12-01a</span></div>
+    <div style="opacity:.6;margin-top:4px">Supabase · 4 lojas · <span id="versao">v2026-12-03a</span></div>
   </div>
 </aside>
 <div class="content">
@@ -366,6 +376,71 @@ details.novo-prod summary{cursor:pointer;font-weight:600;font-size:12.5px;color:
   </div>
 </section>
 
+<section id="s-comprar" hidden>
+  <div class="tiles" id="cmTiles" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"></div>
+  <div id="cmAviso"></div>
+  <div class="card">
+    <div class="card-h"><h2>O que precisa ter — total das 4 lojas</h2>
+      <div class="sp">
+        <label class="f">Prazo do fornecedor (dias)<input type="number" id="cmPrazo" value="7" min="1" max="30"></label>
+        <label class="f">Folga (dias)<input type="number" id="cmFolga" value="7" min="0" max="30"></label>
+        <input type="text" id="qComprar" placeholder="buscar produto" style="width:150px">
+        <span class="cm-tag" id="cmTagMedia">média: últimos 60 dias</span>
+        <button class="btn sm sec ajuda" data-help="comprar" title="como usar esta aba">?</button>
+      </div></div>
+    <div class="tbl-wrap"><table id="tblComprar"></table></div>
+    <div class="note" style="padding:10px 16px 14px"><b>estoque morto</b> = fixo por produto (começa em vende/dia × prazo do fornecedor; clique no número pra travar o seu) · <b>estoque vivo</b> = vende/dia × (folga + dias sem lançar venda) · <b>precisa ter</b> = morto + vivo. Clique no produto pra ver por empresa.</div>
+  </div>
+  <div class="card" id="cmCardLoja" hidden>
+    <div class="card-h"><h2 id="cmTLoja">— por empresa</h2>
+      <div class="sp"><label class="f" style="color:var(--ink)"><span>tenho na prateleira (total, contado)</span><input type="number" id="cmTenho" value="0" min="0" style="width:110px;font-weight:800;font-size:16px"></label>
+        <label class="f inl"><input type="checkbox" id="cmPelaVenda"> ratear pela venda</label>
+        <div class="cm-kv"><span>precisa ter <b id="cmKPrecisa">0</b></span><span>a caminho <b id="cmKCam">0</b></span><span style="color:var(--accent-ink)">pedir <b id="cmKPedir">0</b></span></div></div></div>
+    <div class="tbl-wrap"><table id="tblComprarLoja"></table></div>
+    <div class="card-b"><div class="frow" style="justify-content:space-between">
+      <div class="note" style="margin:0;max-width:760px">A prateleira é uma só: você digita o <b>total contado</b>. A plataforma reparte entre as empresas na proporção do <b>saldo na conta</b> (entrou − saiu de cada uma); na 1ª contagem, ou se alguma loja que vende estiver negativa, reparte pela <b>venda</b>. Daí <b>pedir</b> = precisa ter − tenho − a caminho − já pedido, por empresa, em pacotes inteiros · quem não vendeu não compra.</div>
+      <div style="display:flex;gap:8px"><button class="btn sec sm" id="cmGravar">Gravar contagem</button><button class="btn sm" id="cmCriar">Criar pedidos (pendentes)</button></div></div>
+      <div id="cmMsg"></div>
+    </div>
+  </div>
+  <div class="card" id="cmCardNovo">
+    <div class="card-h"><h2>Novo anúncio — compra inicial (primeiros 7 dias)</h2><div class="sp"><span class="cm-tag">14,3 visitas por pedido · 7% de conversão · 0,72 visita/dia · 0,35 pedido em 7 dias</span></div></div>
+    <div class="card-b">
+      <div class="frow">
+        <label class="f">Produto<select id="naProd"></select></label>
+        <label class="f">Unidades físicas do kit (folhas/peças)<input type="number" id="naUn" value="500" min="1" step="50" style="width:120px"></label>
+        <label class="f">Loja que anuncia<select id="naEmp"></select></label>
+        <span class="f" style="color:var(--ink)">= <b id="naPct">5</b> pct por venda</span>
+        <span class="f" style="color:var(--ink)">× 0,35 pedido = <b id="naRaw">1,75</b></span>
+        <span class="f" style="color:var(--accent-ink)">compra inicial<b id="naRes" class="cm-big">2 pct</b></span>
+        <button class="btn sec sm" id="naAdd">＋ adicionar à lista</button>
+      </div>
+      <div class="tbl-wrap" style="margin-top:12px"><table id="tblNovo"></table></div>
+      <div class="frow" style="justify-content:space-between;margin-top:10px">
+        <div class="note" style="margin:0;max-width:760px"><b>Estimativa estatística, não garantia de venda.</b> Conta: unidades do kit ÷ unidade do pacote = pct por venda · × 0,35 pedido esperado em 7 dias · arredonda pra cima. Vale pra todo produto. Depois dos 7 dias a venda real do anúncio entra na média e a tabela de cima assume.</div>
+        <button class="btn sm" id="naCriar">Criar pedido (pendente)</button>
+      </div>
+      <div id="naMsg"></div>
+    </div>
+  </div>
+</section>
+
+<section id="s-fase" hidden>
+  <div class="card">
+    <div class="card-h"><h2>Fase — anúncios novos</h2><div class="sp"><span class="cm-tag">cola o MLB · quando ele aparecer nas vendas importadas, a plataforma avisa</span><button class="btn sm sec ajuda" data-help="fase" title="como usar esta aba">?</button></div></div>
+    <div class="card-b"><div class="frow">
+      <label class="f">MLB do anúncio<input type="text" id="fsMlb" placeholder="MLB1234567890" style="width:180px"></label>
+      <label class="f">Produto<select id="fsProd"></select></label>
+      <label class="f">Kit (unidades)<input type="number" id="fsUn" value="500" style="width:100px"></label>
+      <label class="f">Loja<select id="fsEmp"></select></label>
+      <label class="f">Criado em<input type="date" id="fsData"></label>
+      <button class="btn sm" id="fsAdd">＋ Cadastrar</button>
+    </div><div id="fsMsg"></div></div>
+    <div class="tbl-wrap"><table id="tblFase"></table></div>
+    <div class="note" style="padding:10px 16px 14px">Quando você importar as vendas e o MLB aparecer pela primeira vez, a linha fica verde com a data da 1ª venda e <b>quantos dias levou da criação até vender</b>. Só isso — sem acompanhamento de visitas.</div>
+  </div>
+</section>
+
 <section id="s-pedidos" hidden>
   <div class="card">
     <div id="pdAvisoVinc" hidden></div>
@@ -414,7 +489,7 @@ details.novo-prod summary{cursor:pointer;font-weight:600;font-size:12.5px;color:
       <div class="sp"><button class="btn sm" id="apRecebTodos" hidden title="marca como recebido todos os pedidos marcados: cada um entra no estoque da sua loja">📦 Recebi os marcados</button><input type="text" id="qAprov" placeholder="buscar produto, loja, fornecedor…" style="width:200px"><label class="tog" style="font-size:12px"><input type="checkbox" id="apRec"> mostrar recusados</label><button class="btn sm sec xls" data-tbl="tblAprov" data-nome="pedidos_aprovados" title="baixar em Excel">⬇ Excel</button><button class="btn sm sec ajuda" data-help="aprovados" title="como usar esta aba">?</button></div></div>
     <div class="tbl-wrap"><table id="tblAprov"></table></div>
   </div>
-  <p class="note">Todo aprovado já virou entrada no estoque (na data da decisão, origem "Pedido de …"). Em cima, os pedidos aprovados que ainda não foram mandados, agrupados por fornecedor — um botão copia a mensagem com todos os produtos daquele fornecedor de uma vez. Copiar marca como enviado.</p>
+  <p class="note">Aprovado = <b>a caminho</b>: ainda não entrou no estoque. Os pedidos ficam agrupados pelo dia em que foram criados (1 dia = 1 pedido); <b>✅ Recebi o pedido</b> recebe o dia inteiro, 📦 Recebi os marcados recebe só as linhas marcadas, 📦 Recebi recebe uma. Em cima, os pedidos aprovados que ainda não foram mandados, agrupados por fornecedor — um botão copia a mensagem com todos os produtos daquele fornecedor de uma vez. Copiar marca como enviado.</p>
 </section>
 
 <section id="s-importar" hidden>
@@ -505,6 +580,9 @@ details.novo-prod summary{cursor:pointer;font-weight:600;font-size:12.5px;color:
       <p><b>Projeção → busca</b> — digita o produto (a4, cpf, capa…): a tabela filtra e aparece em cima a <b>projeção por loja</b> daquele produto: vende por dia, saldo, a caminho, dura, morto, vivo, mínimo e quanto comprar em cada loja. <b>Aprovados</b> e <b>Recebidos</b> também ganharam campo de busca (produto, loja, fornecedor, quem pediu, NF).</p>
       <p><b>Vínculos → ⬇ Excel completo dos vínculos</b> — baixa todos os anúncios vinculados, uma aba por loja, da menor margem pra maior: vínculo em folhas/pacotes, vendas (90 d, 30 d, ano), preço praticado, taxa, frete, custo do kit, impostos, lucro, margem e situação.</p>
       <p><b>Mês fechado → 🔒 Fechar mês</b> — tranca o mês: lançar, alterar ou apagar entrada com data nele, e importar vendas dele, passa a pedir uma confirmação ("está FECHADO, alterar mesmo assim?"). 🔓 Reabrir destrava. Fica gravado no banco, vale pra todo mundo.</p>
+      <p><b>Comprar</b> — a aba de compra. Em cima, os quatro quadros: último lançamento de vendas (por loja), última contagem gravada, último pedido criado e o período da média (60 dias até o último lançamento, contando só os dias que têm venda lançada). Tabela por produto: <b>vende/dia</b> (média dos 60 dias) · <b>estoque morto</b> = fixo por produto (começa em vende/dia × prazo do fornecedor; clique no número e trave o seu) · <b>estoque vivo</b> = vende/dia × (folga + dias sem lançar) · <b>precisa ter</b> = morto + vivo · tenho (contado) + a caminho · situação (<b>coberto</b> / <b>completar</b> / <b>abaixo do morto — pedir já</b>). Clique no produto: abre por empresa. A prateleira é uma só, então você digita o <b>total contado</b>; a plataforma reparte entre as empresas na proporção do <b>saldo na conta</b> (entrou − saiu de cada uma) — na 1ª contagem, ou se alguma loja que vende estiver negativa, reparte pela <b>venda</b>. <b>Pedir</b> = precisa ter − tenho − a caminho − já pedido, por empresa, em pacotes inteiros; quem não vendeu não compra. <b>Gravar contagem</b> fixa o total com a data: daí em diante o saldo de cada empresa = contagem rateada + o que entrou − o que saiu (as abas Estoque e Projeção passam a usar isso). <b>Criar pedidos</b> faz um pendente por empresa. Embaixo, <b>Novo anúncio</b>: unidades do kit ÷ pacote × 0,35 pedido esperado em 7 dias = compra inicial (estimativa estatística, não garantia).</p>
+      <p><b>Fase</b> — anúncios novos. Cola o MLB, produto, kit, loja e a data em que criou. Quando o MLB aparecer numa importação de vendas, a linha fica verde com a data da 1ª venda e quantos dias levou da criação até vender. Só isso.</p>
+      <p><b>Aprovados → 1 dia = 1 pedido</b> — os pedidos a caminho ficam agrupados pelo dia em que foram criados (📦 Pedido 02/12). O botão <b>✅ Recebi o pedido</b> na faixa do dia recebe todas as linhas daquele dia de uma vez; se chegou faltando, marque só as que vieram e use 📦 Recebi os marcados.</p>
       <p><b>Aprovados → 📦 Recebi os marcados</b> — quando a compra chega toda de uma vez: marca a caixinha de cada pedido (ou a do topo pra marcar todos) e clica em <b>📦 Recebi os marcados</b>; mostra a lista pra confirmar e recebe todos de uma vez, cada um entrando no estoque da sua loja. O 📦 Recebi de cada linha continua pra receber um só.</p>
       <p><b>Pedido em 3 etapas</b> — <b>Pedidos</b> (criado) → <b>Aprovados</b> (encomendado ao fornecedor: fica <i>a caminho</i>, não entra no estoque) → <b>📦 Recebi</b> → <b>Recebidos</b> (entra no estoque). Na régua: <b>já pedido</b> = criado e não aprovado; <b>a caminho</b> = aprovado e não recebido (vermelho se passou do prazo do fornecedor); <b>quanto comprar</b> = projeção de 5 dias de venda menos já pedido e a caminho — desce a cada pedido e sobe conforme vende. Lançar a nota de um pedido a caminho marca ele como recebido sozinho.</p>
       <p><b>Margem</b> — lucro por anúncio no mês e na loja, com a conta da planilha Precificação de Produtos – Lucro Real (sem IRPJ): preço, taxa do ML e frete reais do relatório; custo com IPI e ICMS da nota do fornecedor mais barato; ICMS e PIS/COFINS a pagar; embalagem R$ 0,35. Ordena da menor margem pra maior; vermelho abaixo de 15%, amarelo até 20%, verde a partir de 20%; <b>degrau</b> avisa preço logo acima de R$ 79/100/120/150/200, onde o frete muda de faixa. Filtro <b>Estado do comprador</b> e coluna <b>Estados</b> (pra onde cada anúncio vende) — preenchidos nos meses importados a partir de 23/10.</p>
@@ -655,7 +733,7 @@ const fmtMes = mk => { if(!/^\d{4}-\d{2}$/.test(mk)) return mk; const n=['','jan
 
 /* ================= cálculo central ================= */
 function compute(){
-  const saidas={}, pend={}, vendPorAn={}, porDia={}, saiE={};
+  const saidas={}, pend={}, vendPorAn={}, porDia={}, saiE={}, refE={};
   let refD='';
   let totItens=0, totCanc=0;
   for(const r of S.vendasRows){
@@ -679,10 +757,12 @@ function compute(){
     if(!baixa) continue;
     const dd=(r.d||'').slice(0,10); if(dd>refD) refD=dd;
     const emp=r.emp||'?';
+    if(dd>(refE[emp]||'')) refE[emp]=dd;
     for(const it of v.itens){
-      (saiE[it.pid]=saiE[it.pid]||{})[emp]=(saiE[it.pid][emp]||0)+(r.un||0)*(it.fator||0);
+      const C=(S.contagens||{})[it.pid]; const depois=!C||dd>=C.data; /* contagem gravada: só o que saiu de lá pra cá */
+      if(depois) (saiE[it.pid]=saiE[it.pid]||{})[emp]=(saiE[it.pid][emp]||0)+(r.un||0)*(it.fator||0);
       if(_inSel){
-        saidas[it.pid] = (saidas[it.pid]||0) + (r.un||0)*(it.fator||0);
+        if(depois) saidas[it.pid] = (saidas[it.pid]||0) + (r.un||0)*(it.fator||0);
         if(dd){ (porDia[it.pid]=porDia[it.pid]||{})[dd]=(porDia[it.pid][dd]||0)+(r.un||0)*(it.fator||0); }
       }
     }
@@ -690,11 +770,13 @@ function compute(){
   const entr={}, entrE={}, iniSel={}, iniE={};
   for(const e of S.entradas){
     const emp=empDe(e), isIni=(e.forn==='Estoque inicial');
+    const C=(S.contagens||{})[e.pid]; if(C){ if(isIni) continue; const ed=(e.data||''); if(ed<C.data) continue; if(ed===C.data && !((e.criado||'')>(C.em||''))) continue; } /* contagem gravada: inicial e entradas antigas já estão dentro do contado; no dia da contagem, só o que foi lançado depois dela */
     const T=isIni?iniE:entrE;
     (T[e.pid]=T[e.pid]||{})[emp]=(T[e.pid][emp]||0)+(e.qtd||0);
     if(empOk(e)){ if(isIni) iniSel[e.pid]=(iniSel[e.pid]||0)+(e.qtd||0); else entr[e.pid]=(entr[e.pid]||0)+(e.qtd||0); }
   }
-  S.calc = {saidas, pend, entr, vendPorAn, totItens, totCanc, porDia, refD, saiE, entrE, iniE, iniSel};
+  for(const pid in (S.contagens||{})){ const C=S.contagens[pid]; iniE[pid]={}; iniSel[pid]=0; for(const emp in (C.rateio||{})){ iniE[pid][emp]=+C.rateio[emp]||0; if(S.empSel==='Todas'||emp===S.empSel) iniSel[pid]+=+C.rateio[emp]||0; } }
+  S.calc = {saidas, pend, entr, vendPorAn, totItens, totCanc, porDia, refD, refE, saiE, entrE, iniE, iniSel};
   return S.calc;
 }
 
@@ -812,13 +894,14 @@ function render(){
   compute(); checarLancamentos(); sincEmpresa();
   const nPend = Object.keys(S.calc.pend).length;
   $('bPend').textContent = nPend||'';
-  renderEstoque(); renderMes(); renderProdutos(); renderConferir(); renderVinculos(); renderVendas(); renderProjecao(); renderMargem(); renderEntradas(); renderHistImp(); renderPedidos(); renderAprovados();
+  renderEstoque(); renderMes(); renderProdutos(); renderConferir(); renderVinculos(); renderVendas(); renderProjecao(); renderMargem(); renderEntradas(); renderHistImp(); renderPedidos(); renderAprovados(); renderComprar(); renderFase();
   $('limiarTxt').textContent = fmt(S.cfg.limiar);
 }
 function iniVisDe(pid){
   const p=S.produtos[pid]; if(!p) return 0;
   const sel=S.empSel&&S.empSel!=='Todas';
   const iniEnt=(S.calc.iniSel||{})[pid]||0;
+  if((S.contagens||{})[pid]) return iniEnt; /* contagem gravada substitui o inicial */
   return sel ? iniEnt : (p.inicial||0)+iniEnt;
 }
 function saldoEmpDe(pid,emp){
@@ -1633,7 +1716,7 @@ $('tabs').addEventListener('click', e=>{
   S.tab=b.dataset.t;
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));
   document.querySelectorAll('main > section').forEach(s=>s.hidden = s.id!=='s-'+S.tab);
-  const TIT={estoque:['Estoque','saldo por produto'],mes:['Mês fechado','o que entrou e o que saiu só no mês'],produtos:['Produtos','cadastro, custo e fornecedor'],vinculos:['Vínculos','anúncio → produto'],vendas:['Vendas','relatórios do Mercado Livre'],margem:['Margem','lucro por anúncio: preço, taxa, frete, custo'],projecao:['Projeção','cobertura, estoque morto e vivo'],entradas:['Entradas','notas fiscais e lançamentos'],pedidos:['Pedidos','reposição e pendentes'],aprovados:['Aprovados','a caminho — esperando chegar'],recebidos:['Recebidos','chegou e entrou no estoque'],importar:['Importar','relatórios, planilhas e conexão'],orientacao:['Orientação','como a plataforma funciona']};
+  const TIT={estoque:['Estoque','saldo por produto'],mes:['Mês fechado','o que entrou e o que saiu só no mês'],produtos:['Produtos','cadastro, custo e fornecedor'],vinculos:['Vínculos','anúncio → produto'],vendas:['Vendas','relatórios do Mercado Livre'],margem:['Margem','lucro por anúncio: preço, taxa, frete, custo'],projecao:['Projeção','cobertura, estoque morto e vivo'],entradas:['Entradas','notas fiscais e lançamentos'],comprar:['Comprar','quanto pedir e para qual empresa'],fase:['Fase','anúncios novos · avisa quando vender'],pedidos:['Pedidos','reposição e pendentes'],aprovados:['Aprovados','a caminho — esperando chegar'],recebidos:['Recebidos','chegou e entrou no estoque'],importar:['Importar','relatórios, planilhas e conexão'],orientacao:['Orientação','como a plataforma funciona']};
   const t=TIT[S.tab]||[b.textContent.trim(),'']; const pt=document.getElementById('pageTitle'), pc=document.getElementById('pageCrumb'); if(pt) pt.textContent=t[0]; if(pc) pc.textContent=t[1];
 });
 $('qProd').addEventListener('input', renderEstoque);
@@ -1898,6 +1981,10 @@ function renderHistImp(){
 
 /* ===== Pedidos & Aprovados — mesma regra para todas as empresas ===== */
 S.pedidos = S.pedidos || {};
+S.contagens=S.contagens||{}; S.fases=S.fases||{}; S.cmCfg=S.cmCfg||{prazo:7,folga:7}; S.cmFixo=S.cmFixo||{}; S.naLista=S.naLista||[];
+async function cfgWrite(k,v){ if(typeof SUPA!=='undefined'&&SUPA){ const {error}=await SUPA.from('config').upsert({k,v}); if(error) throw new Error(rlsMsg(error)); } else { await S.db.doc('config/'+k).set(v); } }
+async function cfgDelete(k){ if(typeof SUPA!=='undefined'&&SUPA){ const {error}=await SUPA.from('config').delete().eq('k',k); if(error) throw new Error(rlsMsg(error)); } else { await S.db.doc('config/'+k).delete(); } }
+async function loadComprar(){ if(typeof SUPA==='undefined'||!SUPA) return; const {data,error}=await SUPA.from('config').select('*').or('k.like.contagem:%,k.like.fase:%,k.eq.comprar_cfg,k.eq.comprar_fixo'); if(error) return; S.contagens={}; S.fases={}; (data||[]).forEach(r=>{ if(r.k.startsWith('contagem:')) S.contagens[r.k.slice(9)]=r.v||{}; else if(r.k.startsWith('fase:')) S.fases[r.k.slice(5)]=r.v||{}; else if(r.k==='comprar_cfg') S.cmCfg=Object.assign({prazo:7,folga:7},r.v||{}); else if(r.k==='comprar_fixo') S.cmFixo=r.v||{}; }); }
 const PED_EMP = ()=> (typeof EMPRESAS!=='undefined'?EMPRESAS:['Makenry','Verboom','Nagare','MEK']);
 const PED_LEAD=10, PED_ALVO=30; /* 7 dias úteis ≈ 10 corridos de lead + 30 de cobertura */
 function slackAvisa(txt){ try{ const u=localStorage.getItem('slack_webhook'); if(!u) return; fetch(u,{method:'POST',mode:'no-cors',body:JSON.stringify({text:txt})}); }catch(e){} }
@@ -1933,7 +2020,7 @@ async function pedWrite(id,p){
 }
 async function loadPedidos(){
   if(typeof SUPA!=='undefined' && SUPA){ const {data,error}=await SUPA.from('config').select('*').like('k','pedido:%'); if(!error){ S.pedidos={}; (data||[]).forEach(r=>S.pedidos[r.k.slice(7)]=r.v); } }
-  await loadForn(); await loadConferidos(); backupSemanalSePreciso();
+  await loadForn(); await loadConferidos(); await loadComprar(); backupSemanalSePreciso();
 }
 /* fornecedor cadastrado por produto (nome, vendedor, telefone) — guardado em config k='forn:<pid>' */
 /* fornecedores da casa: nome → contato/telefone. Config k='fornecedores' pode acrescentar/corrigir. */
@@ -2255,11 +2342,14 @@ function renderAprovados(){
   const t=document.getElementById('tblAprov'); if(!t) return;
   const incRec=document.getElementById('apRec')&&document.getElementById('apRec').checked;
   const qA=(($('qAprov')||{}).value||'').toLowerCase(); const okQ=p=>!qA||`${(S.produtos[p.pid]||{}).sku||p.pid} ${(S.produtos[p.pid]||{}).nome||''} ${p.empresa||''} ${p.fornecedor||''} ${p.solicitante||''} ${p.vendedor||''}`.toLowerCase().includes(qA);
-  const rows=Object.entries(S.pedidos).filter(([id,p])=>(pedACaminho(id,p)||(incRec&&p.status==='recusado'))&&(S.empSel==='Todas'||!S.empSel||p.empresa===S.empSel)&&okQ(p)).sort((a,b)=>(b[1].decidido_em||'').localeCompare(a[1].decidido_em||''));
+  const diaDe=p=>p.data||(p.criado||'').slice(0,10)||'';
+  const rows=Object.entries(S.pedidos).filter(([id,p])=>(pedACaminho(id,p)||(incRec&&p.status==='recusado'))&&(S.empSel==='Todas'||!S.empSel||p.empresa===S.empSel)&&okQ(p)).sort((a,b)=>diaDe(b[1]).localeCompare(diaDe(a[1]))||(b[1].decidido_em||'').localeCompare(a[1].decidido_em||''));
   if(!rows.length){ t.innerHTML='<tr><td><div class="empty"><b>Nada a caminho.</b><br>Pedido aprovado aparece aqui até alguém marcar 📦 Recebi — aí ele vai pra aba Recebidos e entra no estoque.</div></td></tr>'; return; }
   let h='<tr><th><input type="checkbox" id="apSelAll" title="marcar todos a caminho"></th><th>Decidido</th><th>Status</th><th>SKU</th><th class="r">Pedida → aprovada</th><th>Empresa</th><th>Solicitante</th><th>Fornecedor</th><th>Vendedor</th><th>Telefone</th><th>Mandado</th><th></th></tr>';
+  let diaAtual=null;
   for(const [id,p] of rows){
     const sku=S.produtos[p.pid]?.sku||p.pid;
+    { const dia=diaDe(p); if(dia!==diaAtual){ diaAtual=dia; const grupo=rows.filter(([i2,p2])=>diaDe(p2)===dia); const ab=grupo.filter(([i2,p2])=>pedACaminho(i2,p2)); const skus=new Set(grupo.map(([,p2])=>p2.pid)); h+=`<tr class="ap-dia"><td colspan="12"><b>📦 Pedido ${esc(fmtData(dia).slice(0,5))}</b> <span class="dim">· ${grupo.length} linha(s) · ${skus.size} produto(s)</span> ${ab.length?`<span class="chip warn">${ab.length} a receber</span> <button class="btn sm ap-receb-dia" data-dia="${esc(dia)}" title="recebe todas as linhas deste dia de uma vez">✅ Recebi o pedido</button>`:'<span class="chip ok">recebido</span>'}</td></tr>`; } }
     const _d=diasDesde(p.decidido_em), _atr=p.status==='aprovado'&&_d>leadDe(p.pid)+1; const chip=p.status==='aprovado'?`<span class="chip ${_atr?'bad':'warn'}">a caminho · ${_d} d${_atr?' · atrasado':''}</span>`:'<span class="chip bad">recusado</span>';
     h+=`<tr data-pedid="${esc(id)}"><td>${p.status==='aprovado'?`<input type="checkbox" class="ap-sel" ${S.apSel&&S.apSel.has(id)?'checked':''}>`:''}</td><td class="num">${fmtData((p.decidido_em||'').slice(0,10))}</td><td>${chip}</td><td class="mono">${esc(sku)}</td><td class="r num"><div>${fmt(p.qtd)} → <b>${fmt(p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)}</b></div>${pctHTML(p.pid,p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)}</td><td>${esc(p.empresa||'')}</td><td>${esc(p.solicitante||'')}</td><td>${esc(p.fornecedor||'')}</td><td>${esc(p.vendedor||'')}</td><td class="mono">${esc(p.telefone||'')}</td>
       <td>${p.status==='aprovado'?(p.enviado_em?`<span class="chip ok" title="${esc(p.enviado_em)}">✉ ${esc(fmtData(p.enviado_em.slice(0,10)))}</span> <button class="btn sm sec ap-reabrir" title="volta pra lista de pedidos a mandar">↩</button>`:'<span class="chip warn">a mandar</span>'):''}</td>
@@ -2269,6 +2359,114 @@ function renderAprovados(){
 }
 function apSelAtualiza(){ S.apSel=S.apSel||new Set(); const vis=[...document.querySelectorAll('#tblAprov .ap-sel')]; const ids=new Set(vis.map(c=>c.closest('tr').dataset.pedid)); for(const id of [...S.apSel]) if(!ids.has(id)) S.apSel.delete(id); const n=S.apSel.size; const b=document.getElementById('apRecebTodos'); if(b){ b.hidden=!n; b.textContent=`📦 Recebi os marcados (${n})`; } const all=document.getElementById('apSelAll'); if(all){ all.checked=vis.length>0&&vis.every(c=>c.checked); } }
 async function receberPedido(id,p){ const qa=+(p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)||0, hoje=new Date().toISOString().slice(0,10); const jaNota=gemeoEntrada(p.pid,p.empresa,qa,hoje,'nota'); if(!jaNota) await S.db.collection('entradas').add({pid:p.pid, qtd:qa, empresa:p.empresa, data:hoje, forn:p.fornecedor||'Pedido', nf:'', obs:`Recebido · pedido de ${p.solicitante||'—'}${p.vendedor?' · vendedor '+p.vendedor:''} (→ ${p.empresa}) [ped:${id}]`, criado:new Date().toISOString()}); await pedWrite(id,Object.assign({},p,{status:'recebido', recebido_em:new Date().toISOString(), qtd_recebida:qa})); return !!jaNota; }
+
+/* ===================== COMPRAR: precisa ter · contagem compartilhada · pedir por empresa ===================== */
+const CM_JANELA=60;
+function cmJanela(){ const ref=S.calc&&S.calc.refD; if(!ref) return null; const d0=new Date(ref+'T00:00'); d0.setDate(d0.getDate()-(CM_JANELA-1)); const d0s=d0.toISOString().slice(0,10); const dias=new Set(); for(const r of S.vendasRows){ if(r.tp!=='item') continue; const dd=(r.d||'').slice(0,10); if(dd&&dd>=d0s&&dd<=ref) dias.add(dd); } return {d0:d0s, ref, diasLanc:Math.max(1,dias.size), semLanc:Math.max(0,diasDesde(ref))}; }
+function cmVendas(){ /* por produto e loja: unidades vendidas na janela */ if(S._cmVN===S.vendasRows.length&&S._cmVRef===(S.calc||{}).refD&&S._cmV) return S._cmV; const J=cmJanela(); const out={}; if(J){ for(const r of S.vendasRows){ if(r.tp!=='item'||!r.an) continue; const v=S.vinculos[seg(r.an)]; if(!v||!v.itens||S.descont[seg(r.an)]) continue; const canc=isCanc(r.est), dev=isDev(r.est); if(!(canc?S.cfg.canc:(dev?S.cfg.dev:true))) continue; const dd=(r.d||'').slice(0,10); if(!dd||dd<J.d0||dd>J.ref) continue; const e=r.emp||'?'; for(const it of v.itens){ const o=out[it.pid]=out[it.pid]||{tot:0,por:{}}; const q=(r.un||0)*(it.fator||0); o.tot+=q; o.por[e]=(o.por[e]||0)+q; } } } S._cmV=out; S._cmVN=S.vendasRows.length; S._cmVRef=(S.calc||{}).refD; return out; }
+function cmVdia(pid){ const J=cmJanela(); const v=cmVendas()[pid]; const out={tot:0,por:{}}; if(!J||!v) return out; out.tot=v.tot/J.diasLanc; for(const e in v.por) out.por[e]=v.por[e]/J.diasLanc; return out; }
+function cmDias(){ return {prazo:Math.max(1,+(S.cmCfg||{}).prazo||7), folga:Math.max(0,+((S.cmCfg||{}).folga??7))}; }
+function cmFixoDe(pid,vdia){ const f=(S.cmFixo||{})[pid]; if(f!=null&&f!=='') return {v:+f||0, travado:true}; return {v:Math.ceil(vdia*cmDias().prazo), travado:false}; }
+function cmCalc(pid){
+  const J=cmJanela()||{semLanc:0}; const d=cmDias(); const vd=cmVdia(pid); const fx=cmFixoDe(pid,vd.tot);
+  const vivoT=Math.ceil(vd.tot*(d.folga+J.semLanc)); const precisaT=vd.tot>0?fx.v+vivoT:0;
+  const cam=aCaminhoDe(pid).out, jp=jaPedido(pid); const _m=embDe(pid).mult||1;
+  const linhas=EMPRESAS.map(emp=>{ const v=vd.por[emp]||0; const share=vd.tot>0?v/vd.tot:0; const morto=Math.round(fx.v*share); const vivo=Math.ceil(v*(d.folga+J.semLanc)); const precisa=v>0?morto+vivo:0; return {emp,v,share,morto,vivo,precisa,saldo:saldoEmpDe(pid,emp),cam:cam[emp]||0,pend:jp[emp]||0}; });
+  return {pid,J,d,vd,fixo:fx,vivoT,precisaT,linhas,_m,camT:Object.values(cam).reduce((a,b)=>a+b,0),pendT:Object.values(jp).reduce((a,b)=>a+b,0)};
+}
+function cmRateio(pid,totalUn,forcaVenda){ const r=cmCalc(pid); const C=(S.contagens||{})[pid]; const vend=r.linhas.map(l=>Math.max(0,l.v)); const sal=r.linhas.map(l=>Math.max(0,l.saldo)); const negVendendo=r.linhas.some(l=>l.v>0&&l.saldo<0); const porSaldo=!forcaVenda&&!!C&&!negVendendo&&sal.some(x=>x>0); const base=porSaldo?sal:vend; const soma=base.reduce((a,b)=>a+b,0); const _m=r._m; const tp=Math.max(0,Math.round(totalUn/_m)); const out={}; let usados=0; const restos=[]; r.linhas.forEach((l,k)=>{ const ex=soma?tp*base[k]/soma:0; const v=Math.floor(ex); out[l.emp]=v*_m; usados+=v; restos.push([ex-v,l.emp]); }); restos.sort((a,b)=>b[0]-a[0]); let sobra=tp-usados; for(const [,e] of restos){ if(sobra<=0) break; out[e]+=_m; sobra--; } return {out,porSaldo,fatia:r.linhas.map((l,k)=>soma?base[k]/soma:0)}; }
+function cmSit(l){ const tem=l.tenho+l.cam; if(l.v<=0) return ['<span class="dim">—</span>','mut']; if(tem>=l.precisa) return ['<span class="chip ok">coberto</span>','ok']; if(tem<l.morto) return ['<span class="chip bad">abaixo do morto — pedir já</span>','bad']; return ['<span class="chip warn">completar</span>','warn']; }
+function cmQ(pid,v){ const _m=embDe(pid).mult||1; return _m>1?fmt(v/_m):fmt(v); }
+function cmUltPedido(){ let best=null; for(const id in S.pedidos){ const p=S.pedidos[id]; const d=(p.data||(p.criado||'').slice(0,10)); if(d&&(!best||d>best.d)) best={d,n:0,ab:0}; } if(best){ for(const id in S.pedidos){ const p=S.pedidos[id]; const d=(p.data||(p.criado||'').slice(0,10)); if(d===best.d){ best.n++; if(pedACaminho(id,p)||p.status==='pendente') best.ab++; } } } return best; }
+function renderComprarTiles(){ const box=$('cmTiles'); if(!box) return; const J=cmJanela(); const refE=(S.calc||{}).refE||{}; const porLoja=EMPRESAS.map(e=>`${e} ${refE[e]?fmtData(refE[e]).slice(0,5):'—'}`).join(' · '); let ult=null; for(const pid in (S.contagens||{})){ const C=S.contagens[pid]; if(!ult||C.data>ult.data) ult={data:C.data,pid,n:1}; else if(C.data===ult.data) ult.n++; } const up=cmUltPedido(); const sem=J?J.semLanc:0;
+  box.innerHTML=`<div class="tile ${sem>7?'alert':''}" title="Data da última venda que entrou na plataforma (aba Importar). Tudo que vendeu depois disso ainda não baixou do estoque e não entra na média. Por loja: a data de cada uma."><div class="v">${J?fmtData(J.ref).slice(0,5):'—'} <span style="font-size:13px;font-weight:600;color:${sem>7?'var(--warn)':'var(--muted)'}">· ${sem} dia${sem===1?'':'s'} atrás</span></div><div class="l">último lançamento de vendas</div><div class="dim" style="font-size:12px;margin-top:4px">${porLoja}</div></div>
+  <div class="tile" title="Última vez que você digitou o total contado na prateleira e clicou em Gravar contagem. A partir dela o saldo de cada empresa = contagem rateada + o que entrou − o que saiu. Sem contagem gravada, o rateio é pela venda (1ª contagem)."><div class="v">${ult?fmtData(ult.data).slice(0,5):'—'}</div><div class="l">última contagem gravada</div><div class="dim" style="font-size:12px;margin-top:4px">${ult?`${esc((S.produtos[ult.pid]||{}).sku||ult.pid)}${ult.n>1?' + '+(ult.n-1):''} · ${Object.keys(S.contagens).length} produto(s) com contagem`:'nenhuma ainda (1ª contagem: rateia pela venda)'}</div></div>
+  <div class="tile" title="Último dia em que você criou pedido. Esse pedido fica na aba Aprovados até você clicar em Recebi o pedido. As linhas a caminho já contam na projeção."><div class="v">${up?fmtData(up.d).slice(0,5):'—'}</div><div class="l">último pedido criado</div><div class="dim" style="font-size:12px;margin-top:4px">${up?`Pedido ${fmtData(up.d).slice(0,5)} · ${up.n} linha(s) · ${up.ab} aberta(s)`:'nenhum'}</div></div>
+  <div class="tile" title="Janela usada pra calcular o vende/dia: as vendas dos últimos 60 dias até o último lançamento, divididas só pelos dias que têm venda lançada (dias sem lançamento não entram, pra não derrubar a média)."><div class="v">${J?J.diasLanc:0} dias</div><div class="l">período da média</div><div class="dim" style="font-size:12px;margin-top:4px">${J?`${fmtData(J.d0).slice(0,5)} → ${fmtData(J.ref).slice(0,5)} (só dias lançados)`:'sem vendas importadas'}</div></div>`;
+  const av=$('cmAviso'); if(av) av.innerHTML=sem>7?`<div class="msg warn">⚠ ${sem} dias sem lançar venda: a projeção não vê o que saiu desde ${fmtData(J.ref)}. Lance as vendas antes de pedir — enquanto isso a folga já soma esses ${sem} dias.</div>`:''; }
+function renderComprar(){
+  const t=$('tblComprar'); if(!t) return; const pz=$('cmPrazo'), fg=$('cmFolga'); if(pz&&document.activeElement!==pz) pz.value=cmDias().prazo; if(fg&&document.activeElement!==fg) fg.value=cmDias().folga;
+  renderComprarTiles();
+  const J=cmJanela(); if(!J){ t.innerHTML='<tr><td><div class="empty"><b>Sem vendas importadas.</b> Importe o relatório ML na aba Importar.</div></td></tr>'; $('cmCardLoja').hidden=true; renderNovoAnuncio(); return; }
+  const q=(($('qComprar')||{}).value||'').toLowerCase().trim(); const V=cmVendas();
+  const pids=Object.keys(S.produtos).filter(pid=>(V[pid]&&V[pid].tot>0)||saldoDe(pid)>0).filter(pid=>!q||`${S.produtos[pid].sku} ${S.produtos[pid].nome||''}`.toLowerCase().includes(q)).sort((a,b)=>((V[b]||{}).tot||0)-((V[a]||{}).tot||0));
+  const tag=$('cmTagMedia'); if(tag) tag.textContent=`média: ${fmtData(J.d0).slice(0,5)} → ${fmtData(J.ref).slice(0,5)} · ${J.diasLanc} dias lançados`+(J.semLanc?` · +${J.semLanc} sem lançar`:'');
+  let h=`<tr><th>Produto</th><th class="r">vende/dia</th><th class="r" title="fixo por produto: clique pra travar o seu">estoque morto (fixo)</th><th class="r" title="vende/dia × (folga ${cmDias().folga} + ${J.semLanc} dias sem lançar)">estoque vivo</th><th class="r">precisa ter</th><th class="r">tenho (na conta) + a caminho</th><th>situação</th></tr>`;
+  if(!S.cmSel||!S.produtos[S.cmSel]||!pids.includes(S.cmSel)) S.cmSel=pids[0]||null;
+  for(const pid of pids){ const r=cmCalc(pid); const p=S.produtos[pid]; const tenho=Math.max(0,saldoDe(pid)); const l={v:r.vd.tot,precisa:r.precisaT,morto:r.fixo.v,tenho,cam:r.camT}; const [sit]=cmSit(l); const falta=r.vd.tot>0?Math.max(0,r.precisaT-tenho-r.camT-r.pendT):0; const e=embDe(pid);
+    h+=`<tr class="cm-prod ${pid===S.cmSel?'sel':''}" data-pid="${esc(pid)}"><td><b>${esc(p.sku)}</b> <span class="dim">${esc(p.nome||'')}</span></td><td class="r num">${r.vd.tot?cmQ(pid,r.vd.tot):'—'}</td><td class="r num"><input type="number" class="cm-fixo" data-pid="${esc(pid)}" value="${cmQ(pid,r.fixo.v).replace(/\./g,'').replace(',','.')}" min="0" title="${r.fixo.travado?'travado por você — apague pra voltar ao automático':'automático: vende/dia × prazo'}" style="${r.fixo.travado?'border-color:var(--accent);background:var(--accent-soft)':''}"></td><td class="r num">${r.vd.tot?cmQ(pid,r.vivoT):'—'}</td><td class="r num"><b>${r.vd.tot?cmQ(pid,r.precisaT):'—'}</b></td><td class="r num">${cmQ(pid,tenho)}${r.camT?` <span class="dim">+ ${cmQ(pid,r.camT)}</span>`:''}</td><td>${sit}${falta>0?` <span class="chip warn">pedir ${cmQ(pid,Math.ceil(falta/r._m)*r._m)} ${e.plural}</span>`:''}</td></tr>`; }
+  t.innerHTML=h||'<tr><td><div class="empty">Nenhum produto com venda na janela.</div></td></tr>';
+  renderComprarLoja(); renderNovoAnuncio();
+}
+function renderComprarLoja(){
+  const card=$('cmCardLoja'); const pid=S.cmSel; if(!card) return; if(!pid){ card.hidden=true; return; } card.hidden=false;
+  const r=cmCalc(pid); const p=S.produtos[pid]||{}; const e=embDe(pid); const _m=r._m; const C=(S.contagens||{})[pid];
+  $('cmTLoja').textContent=`${p.sku||pid} — por empresa`;
+  const inp=$('cmTenho'); if(S.cmTenhoPid!==pid||inp.value===''){ const sal=Math.max(0,r.linhas.reduce((a,l)=>a+l.saldo,0)); inp.value=Math.round(sal/_m); S.cmTenhoPid=pid; }
+  const totalUn=Math.max(0,(+inp.value||0))*_m; const rt=cmRateio(pid,totalUn,$('cmPelaVenda').checked);
+  let pedirT=0; const linhas=r.linhas.map((l,k)=>{ const tenho=rt.out[l.emp]||0; const pedir=l.v>0?Math.max(0,Math.ceil((l.precisa-tenho-l.cam-l.pend)/_m)*_m):0; pedirT+=pedir; return Object.assign({},l,{tenho,pedir,fatia:rt.fatia[k]}); });
+  $('cmKPrecisa').textContent=cmQ(pid,r.precisaT); $('cmKCam').textContent=cmQ(pid,r.camT); $('cmKPedir').textContent=cmQ(pid,pedirT)+' '+e.plural;
+  let h=`<tr><th>Loja</th><th class="r">vende/dia</th><th class="r">precisa ter</th><th class="r" title="entrou − saiu na conta dessa empresa${C?' desde a contagem de '+fmtData(C.data):''}">saldo na conta</th><th class="r">rateio (${rt.porSaldo?'pelo saldo':'pela venda'})</th><th class="r">tenho (rateado)</th><th class="r">a caminho</th><th class="r">já pedido</th><th class="r">pedir</th><th>situação</th></tr>`;
+  for(const l of linhas){ const [sit]=cmSit(l); h+=`<tr><td><span class="chip emp-${esc(l.emp)}">${esc(l.emp)}</span></td><td class="r num">${l.v?cmQ(pid,l.v):'—'}</td><td class="r num">${l.v?cmQ(pid,l.precisa):'—'}</td><td class="r num ${l.saldo<0?'neg':''}">${l.saldo?cmQ(pid,l.saldo):'—'}</td><td class="r num">${Math.round(l.fatia*100)}%</td><td class="r num"><b>${l.v?cmQ(pid,l.tenho):'—'}</b></td><td class="r num">${l.cam?cmQ(pid,l.cam):'—'}</td><td class="r num">${l.pend?cmQ(pid,l.pend):'—'}</td><td class="r num cm-pedir ${l.pedir?'':'cm-zero'}">${l.v?(l.pedir?cmQ(pid,l.pedir)+' '+e.plural:'0'):'—'}</td><td>${sit}</td></tr>`; }
+  h+=`<tr class="cm-tot"><td>Total</td><td class="r num">${cmQ(pid,r.vd.tot)}</td><td class="r num">${cmQ(pid,r.precisaT)}</td><td></td><td></td><td class="r num">${cmQ(pid,totalUn)}</td><td class="r num">${cmQ(pid,r.camT)}</td><td class="r num">${cmQ(pid,r.pendT)}</td><td class="r num">${cmQ(pid,pedirT)} ${e.plural}</td><td></td></tr>`;
+  $('tblComprarLoja').innerHTML=h; S.cmLinhas=linhas; S.cmRateio=rt; S.cmTotalUn=totalUn;
+}
+/* ---- Novo anúncio: compra inicial = unidades do kit ÷ pacote × 0,35, arredondado pra cima ---- */
+const NA_PEDIDO=0.35;
+function naPct(){ const pid=($('naProd')||{}).value; const u=+($('naUn')||{}).value||0; const _m=pid?(embDe(pid).mult||1):100; return u/_m; }
+function renderNovoAnuncio(){ const sel=$('naProd'); if(!sel) return; if(!sel.options.length||sel.dataset.n!==String(Object.keys(S.produtos).length)){ const cur=sel.value; sel.innerHTML=prodOptions(cur).replace('<option value="__novo__">➕ criar produto novo…</option>',''); sel.dataset.n=String(Object.keys(S.produtos).length); if(cur) sel.value=cur; } const se=$('naEmp'); if(se&&!se.options.length){ se.innerHTML=EMPRESAS.map(e=>`<option>${e}</option>`).join(''); if(S.empSel&&S.empSel!=='Todas') se.value=S.empSel; }
+  const pct=naPct(); const raw=pct*NA_PEDIDO; $('naPct').textContent=fmt(pct); $('naRaw').textContent=fmt(Math.round(raw*100)/100); $('naRes').textContent=Math.ceil(raw)+' pct';
+  const t=$('tblNovo'); let h=''; let tot=0; if(S.naLista.length){ h='<tr><th>Anúncio</th><th>Loja</th><th class="r">pct por venda</th><th class="r">× 0,35</th><th class="r">compra inicial</th><th></th></tr>'; S.naLista.forEach((a,i)=>{ const c=Math.ceil(a.pct*NA_PEDIDO); tot+=c; h+=`<tr><td><b>${esc((S.produtos[a.pid]||{}).sku||a.pid)}</b> ${fmt(a.un)} ${(S.produtos[a.pid]||{}).unidade==='folhas'?'folhas':'un'}</td><td><span class="chip emp-${esc(a.emp)}">${esc(a.emp)}</span></td><td class="r num">${fmt(a.pct)}</td><td class="r num">${fmt(Math.round(a.pct*NA_PEDIDO*100)/100)}</td><td class="r num cm-pedir">${c} pct</td><td><button class="btn sec sm na-rm" data-i="${i}">✕</button></td></tr>`; }); h+=`<tr class="cm-tot"><td colspan="4">Total</td><td class="r num">${tot} pct</td><td></td></tr>`; } t.innerHTML=h; }
+/* ---- Fase: MLB novo → avisa quando vender ---- */
+function fsPrimeiraVenda(mlb){ const k=seg(mlb); let first=null, n=0; for(const r of S.vendasRows){ if(r.tp!=='item'||!r.an||seg(r.an)!==k) continue; if(isCanc(r.est)) continue; n++; const dd=(r.d||'').slice(0,10); if(dd&&(!first||dd<first)) first=dd; } return {first,n}; }
+function renderFase(){ const t=$('tblFase'); if(!t) return; const sp=$('fsProd'); if(sp&&(!sp.options.length||sp.dataset.n!==String(Object.keys(S.produtos).length))){ const cur=sp.value; sp.innerHTML=prodOptions(cur).replace('<option value="__novo__">➕ criar produto novo…</option>',''); sp.dataset.n=String(Object.keys(S.produtos).length); } const se=$('fsEmp'); if(se&&!se.options.length){ se.innerHTML=EMPRESAS.map(e=>`<option>${e}</option>`).join(''); } const sd=$('fsData'); if(sd&&!sd.value) sd.value=new Date().toISOString().slice(0,10);
+  const hoje=new Date().toISOString().slice(0,10); const nd=(a,b)=>Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5);
+  const lista=Object.values(S.fases||{}).filter(f=>S.empSel==='Todas'||!S.empSel||f.emp===S.empSel).sort((a,b)=>(b.criado||'').localeCompare(a.criado||''));
+  let ag=0; let h='<tr><th>MLB</th><th>Produto</th><th>Loja</th><th>criado em</th><th>1ª venda</th><th class="r">dias até vender</th><th class="r">vendas</th><th>situação</th><th></th></tr>';
+  for(const f of lista){ const pv=fsPrimeiraVenda(f.mlb); const v=pv.first; if(!v) ag++; h+=`<tr style="${v?'background:var(--accent-soft)':''}"><td class="mono"><a href="https://produto.mercadolivre.com.br/${esc(f.mlb).replace(/^MLB/,'MLB-')}" target="_blank" rel="noopener">${esc(f.mlb)}</a></td><td><b>${esc((S.produtos[f.pid]||{}).sku||f.pid||'')}</b> ${f.un?fmt(f.un):''}</td><td><span class="chip emp-${esc(f.emp)}">${esc(f.emp)}</span></td><td class="num">${fmtData(f.criado)}</td><td class="num">${v?`<b>${fmtData(v)}</b>`:'—'}</td><td class="r num">${v?`<b>${nd(f.criado,v)}</b>`:`<span class="dim">${nd(f.criado,hoje)} sem venda</span>`}</td><td class="r num">${pv.n||'—'}</td><td>${v?'<span class="chip ok">✔ vendeu</span>':'<span class="chip warn">aguardando</span>'}</td><td><button class="btn sec sm fs-rm" data-mlb="${esc(f.mlb)}" title="tirar da lista">✕</button></td></tr>`; }
+  t.innerHTML=lista.length?h:'<tr><td><div class="empty"><b>Nenhum anúncio novo cadastrado.</b> Cola o MLB acima quando criar um anúncio.</div></td></tr>';
+  const b=$('bFase'); if(b) b.textContent=ag||'';
+}
+/* ---- eventos da aba Comprar / Novo anúncio / Fase ---- */
+document.addEventListener('input', e=>{ const el=e.target; if(!el||!el.id&&!el.classList) return;
+  if(el.id==='qComprar'){ renderComprar(); return; }
+  if(el.id==='cmTenho'){ renderComprarLoja(); return; }
+  if(el.id==='naUn'){ renderNovoAnuncio(); return; }
+});
+document.addEventListener('change', async e=>{ const el=e.target; if(!el) return;
+  if(el.id==='cmPrazo'||el.id==='cmFolga'){ S.cmCfg={prazo:Math.max(1,Math.round(+$('cmPrazo').value)||7), folga:Math.max(0,Math.round(+$('cmFolga').value)||0)}; setTimeout(renderComprar,0); try{ if(S.db) await cfgWrite('comprar_cfg',S.cmCfg); }catch(err){ toast('não gravei o prazo: '+(err.message||err)); } return; }
+  if(el.classList&&el.classList.contains('cm-fixo')){ const pid=el.dataset.pid; const _m=embDe(pid).mult||1; const raw=el.value.trim(); S.cmFixo=S.cmFixo||{}; if(raw==='') delete S.cmFixo[pid]; else S.cmFixo[pid]=Math.max(0,Math.round(+raw||0))*_m; setTimeout(renderComprar,0); try{ if(S.db) await cfgWrite('comprar_fixo',S.cmFixo); }catch(err){ toast('não gravei o fixo: '+(err.message||err)); } return; }
+  if(el.id==='cmPelaVenda'){ renderComprarLoja(); return; }
+  if(el.id==='naProd'||el.id==='naEmp'){ renderNovoAnuncio(); return; }
+});
+document.addEventListener('click', async e=>{
+  const pr=e.target.closest('.cm-prod'); if(pr&&!e.target.closest('input')){ S.cmSel=pr.dataset.pid; S.cmTenhoPid=null; renderComprar(); return; }
+  if(e.target.closest('#cmGravar')){ const msg=$('cmMsg'); if(needDb(msg)) return; const pid=S.cmSel; if(!pid) return; const rt=S.cmRateio, tot=S.cmTotalUn; const hoje=new Date().toISOString().slice(0,10); const e2=embDe(pid);
+    const lista=(S.cmLinhas||[]).filter(l=>l.v>0||l.tenho>0).map(l=>`${l.emp} ${cmQ(pid,l.tenho)}`).join(' · ');
+    if(!window.confirm(`Gravar contagem de ${(S.produtos[pid]||{}).sku||pid} = ${cmQ(pid,tot)} ${e2.plural} (${fmt(tot)} ${(S.produtos[pid]||{}).unidade||'un'}) em ${fmtData(hoje)}?\n\nRateio ${rt.porSaldo?'pelo saldo':'pela venda'}: ${lista}\n\nDaqui pra frente o saldo de cada empresa = isso + o que entrar − o que sair.`)) return;
+    try{ const C={data:hoje,total:tot,rateio:rt.out,por:rt.porSaldo?'saldo':'venda',em:new Date().toISOString()}; await cfgWrite('contagem:'+pid,C); S.contagens[pid]=C; S.cmTenhoPid=null; toast(`✔ contagem de ${(S.produtos[pid]||{}).sku||pid} gravada`); render(); }catch(err){ msg.innerHTML=`<div class="msg bad">${esc(err.message||err)}</div>`; } return; }
+  if(e.target.closest('#cmCriar')){ const msg=$('cmMsg'); if(needDb(msg)) return; const pid=S.cmSel; if(!pid) return; const itens=(S.cmLinhas||[]).filter(l=>l.pedir>0); if(!itens.length){ msg.innerHTML='<div class="msg warn">Nada a pedir: todas as empresas estão cobertas.</div>'; return; } const hoje=new Date().toISOString().slice(0,10); const r=cmCalc(pid);
+    try{ for(const l of itens){ const nid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); await pedWrite(nid,{pid,qtd:l.pedir,empresa:l.emp,solicitante:'Comprar',obs:`Comprar · precisa ter ${cmQ(pid,l.precisa)} · tenho ${cmQ(pid,l.tenho)} · a caminho ${cmQ(pid,l.cam)} [comprar]`,data:hoje,status:'pendente',criado:new Date().toISOString()}); }
+      msg.innerHTML=`<div class="msg ok">✔ ${itens.length} pedido(s) no Pedido ${fmtData(hoje).slice(0,5)}: ${itens.map(l=>`<b>${esc(l.emp)}</b> ${cmQ(pid,l.pedir)} ${r._m>1?embDe(pid).plural:''}`).join(' · ')} — estão em Pedidos (pendentes).</div>`; render(); }
+    catch(err){ msg.innerHTML=`<div class="msg bad">${esc(err.message||err)}</div>`; } return; }
+  if(e.target.closest('#naAdd')){ const pid=$('naProd').value; if(!pid){ $('naMsg').innerHTML='<div class="msg bad">Escolha o produto.</div>'; return; } S.naLista.push({pid,un:+$('naUn').value||0,emp:$('naEmp').value,pct:naPct()}); $('naMsg').innerHTML=''; renderNovoAnuncio(); return; }
+  const rm=e.target.closest('.na-rm'); if(rm){ S.naLista.splice(+rm.dataset.i,1); renderNovoAnuncio(); return; }
+  if(e.target.closest('#naCriar')){ const msg=$('naMsg'); if(needDb(msg)) return; const lista=S.naLista.length?S.naLista:(()=>{ const pid=$('naProd').value; return pid?[{pid,un:+$('naUn').value||0,emp:$('naEmp').value,pct:naPct()}]:[]; })(); if(!lista.length){ msg.innerHTML='<div class="msg bad">Escolha o produto.</div>'; return; } const hoje=new Date().toISOString().slice(0,10);
+    try{ for(const a of lista){ const _m=embDe(a.pid).mult||1; const q=Math.ceil(a.pct*NA_PEDIDO)*_m; if(!(q>0)) continue; const nid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); await pedWrite(nid,{pid:a.pid,qtd:q,empresa:a.emp,solicitante:'Novo anúncio',obs:`novo anúncio: kit ${fmt(a.un)} un · ${fmt(a.pct)} pct × 0,35 pedido em 7 d [novo-anuncio]`,data:hoje,status:'pendente',criado:new Date().toISOString()}); }
+      msg.innerHTML=`<div class="msg ok">✔ ${lista.length} pedido(s) no Pedido ${fmtData(hoje).slice(0,5)}: ${lista.map(a=>`<b>${esc((S.produtos[a.pid]||{}).sku||a.pid)}</b> ${Math.ceil(a.pct*NA_PEDIDO)} pct · ${esc(a.emp)}`).join(' · ')}</div>`; S.naLista=[]; render(); }
+    catch(err){ msg.innerHTML=`<div class="msg bad">${esc(err.message||err)}</div>`; } return; }
+  if(e.target.closest('#fsAdd')){ const msg=$('fsMsg'); if(needDb(msg)) return; const mlb=($('fsMlb').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,''); if(!/^MLB\d{6,}$/.test(mlb)){ msg.innerHTML='<div class="msg bad">Cola o MLB do anúncio (ex.: MLB1234567890).</div>'; return; } const f={mlb,pid:$('fsProd').value||'',un:+$('fsUn').value||0,emp:$('fsEmp').value,criado:$('fsData').value||new Date().toISOString().slice(0,10),em:new Date().toISOString()};
+    try{ await cfgWrite('fase:'+mlb,f); S.fases[mlb]=f; $('fsMlb').value=''; msg.innerHTML=`<div class="msg ok">✔ ${esc(mlb)} cadastrado — aviso quando aparecer nas vendas.</div>`; renderFase(); }catch(err){ msg.innerHTML=`<div class="msg bad">${esc(err.message||err)}</div>`; } return; }
+  const fr=e.target.closest('.fs-rm'); if(fr){ if(needDb()) return; const mlb=fr.dataset.mlb; if(!window.confirm(`Tirar ${mlb} da lista da Fase?`)) return; try{ await cfgDelete('fase:'+mlb); delete S.fases[mlb]; renderFase(); }catch(err){ toast(err.message||err); } return; }
+  const rd=e.target.closest('.ap-receb-dia'); if(rd){ if(needDb()) return; const dia=rd.dataset.dia; const ids=Object.keys(S.pedidos).filter(id=>{ const p=S.pedidos[id]; return pedACaminho(id,p)&&(p.data||(p.criado||'').slice(0,10))===dia&&(S.empSel==='Todas'||!S.empSel||p.empresa===S.empSel); }); if(!ids.length) return;
+    const lista=ids.map(id=>{ const p=S.pedidos[id]; const qa=+(p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)||0; const e2=embDe(p.pid); return `${p.empresa} · ${(S.produtos[p.pid]||{}).sku||p.pid} · ${fmt(qa/(e2.mult||1))} ${e2.plural||'un'}`; }).join('\n');
+    if(!window.confirm(`Recebi o Pedido ${fmtData(dia).slice(0,5)} inteiro — ${ids.length} linha(s)?\n\n${lista}\n\nCada uma entra no estoque da sua loja com a data de hoje.`)) return;
+    rd.disabled=true; rd.textContent='recebendo…'; let ok=0, jaN=0; const erros=[];
+    for(const id of ids){ try{ if(await receberPedido(id,S.pedidos[id])) jaN++; ok++; if(S.apSel) S.apSel.delete(id); }catch(err){ erros.push(`${(S.produtos[S.pedidos[id].pid]||{}).sku||S.pedidos[id].pid} (${S.pedidos[id].empresa}): ${err.message||err}`); } }
+    try{ if(typeof loadTable==='function') await loadTable('entradas'); }catch(_){ }
+    toast(`✅ Pedido ${fmtData(dia).slice(0,5)}: ${ok} linha(s) recebida(s)${jaN?' · '+jaN+' já tinham nota (não somei de novo)':''}${erros.length?' · '+erros.length+' com erro':''}`); if(erros.length) alert('Não consegui receber:\n'+erros.join('\n'));
+    render(); return; }
+});
 function fornPessoa(nomeForn, lista){ const k=fornMatch(nomeForn); const v=(lista||[]).map(p=>p.vendedor||fornDe(p.pid).vendedor||'').find(x=>x) || (k&&S.fornCat[k]&&S.fornCat[k].vendedor) || ''; return v; }
 function pedMsgTexto(p){
   const pr=S.produtos[p.pid]||{};
