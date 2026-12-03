@@ -199,7 +199,7 @@ details.novo-prod summary{cursor:pointer;font-weight:600;font-size:12.5px;color:
   </nav>
   <div class="side-foot">
     <span id="connState">conectando ao banco…</span>
-    <div style="opacity:.6;margin-top:4px">Supabase · 4 lojas · <span id="versao">v2026-11-12a</span></div>
+    <div style="opacity:.6;margin-top:4px">Supabase · 4 lojas · <span id="versao">v2026-12-01a</span></div>
   </div>
 </aside>
 <div class="content">
@@ -411,7 +411,7 @@ details.novo-prod summary{cursor:pointer;font-weight:600;font-size:12.5px;color:
   </div>
   <div class="card">
     <div class="card-h"><h2>Aprovados — a caminho</h2>
-      <div class="sp"><input type="text" id="qAprov" placeholder="buscar produto, loja, fornecedor…" style="width:200px"><label class="tog" style="font-size:12px"><input type="checkbox" id="apRec"> mostrar recusados</label><button class="btn sm sec xls" data-tbl="tblAprov" data-nome="pedidos_aprovados" title="baixar em Excel">⬇ Excel</button><button class="btn sm sec ajuda" data-help="aprovados" title="como usar esta aba">?</button></div></div>
+      <div class="sp"><button class="btn sm" id="apRecebTodos" hidden title="marca como recebido todos os pedidos marcados: cada um entra no estoque da sua loja">📦 Recebi os marcados</button><input type="text" id="qAprov" placeholder="buscar produto, loja, fornecedor…" style="width:200px"><label class="tog" style="font-size:12px"><input type="checkbox" id="apRec"> mostrar recusados</label><button class="btn sm sec xls" data-tbl="tblAprov" data-nome="pedidos_aprovados" title="baixar em Excel">⬇ Excel</button><button class="btn sm sec ajuda" data-help="aprovados" title="como usar esta aba">?</button></div></div>
     <div class="tbl-wrap"><table id="tblAprov"></table></div>
   </div>
   <p class="note">Todo aprovado já virou entrada no estoque (na data da decisão, origem "Pedido de …"). Em cima, os pedidos aprovados que ainda não foram mandados, agrupados por fornecedor — um botão copia a mensagem com todos os produtos daquele fornecedor de uma vez. Copiar marca como enviado.</p>
@@ -505,6 +505,7 @@ details.novo-prod summary{cursor:pointer;font-weight:600;font-size:12.5px;color:
       <p><b>Projeção → busca</b> — digita o produto (a4, cpf, capa…): a tabela filtra e aparece em cima a <b>projeção por loja</b> daquele produto: vende por dia, saldo, a caminho, dura, morto, vivo, mínimo e quanto comprar em cada loja. <b>Aprovados</b> e <b>Recebidos</b> também ganharam campo de busca (produto, loja, fornecedor, quem pediu, NF).</p>
       <p><b>Vínculos → ⬇ Excel completo dos vínculos</b> — baixa todos os anúncios vinculados, uma aba por loja, da menor margem pra maior: vínculo em folhas/pacotes, vendas (90 d, 30 d, ano), preço praticado, taxa, frete, custo do kit, impostos, lucro, margem e situação.</p>
       <p><b>Mês fechado → 🔒 Fechar mês</b> — tranca o mês: lançar, alterar ou apagar entrada com data nele, e importar vendas dele, passa a pedir uma confirmação ("está FECHADO, alterar mesmo assim?"). 🔓 Reabrir destrava. Fica gravado no banco, vale pra todo mundo.</p>
+      <p><b>Aprovados → 📦 Recebi os marcados</b> — quando a compra chega toda de uma vez: marca a caixinha de cada pedido (ou a do topo pra marcar todos) e clica em <b>📦 Recebi os marcados</b>; mostra a lista pra confirmar e recebe todos de uma vez, cada um entrando no estoque da sua loja. O 📦 Recebi de cada linha continua pra receber um só.</p>
       <p><b>Pedido em 3 etapas</b> — <b>Pedidos</b> (criado) → <b>Aprovados</b> (encomendado ao fornecedor: fica <i>a caminho</i>, não entra no estoque) → <b>📦 Recebi</b> → <b>Recebidos</b> (entra no estoque). Na régua: <b>já pedido</b> = criado e não aprovado; <b>a caminho</b> = aprovado e não recebido (vermelho se passou do prazo do fornecedor); <b>quanto comprar</b> = projeção de 5 dias de venda menos já pedido e a caminho — desce a cada pedido e sobe conforme vende. Lançar a nota de um pedido a caminho marca ele como recebido sozinho.</p>
       <p><b>Margem</b> — lucro por anúncio no mês e na loja, com a conta da planilha Precificação de Produtos – Lucro Real (sem IRPJ): preço, taxa do ML e frete reais do relatório; custo com IPI e ICMS da nota do fornecedor mais barato; ICMS e PIS/COFINS a pagar; embalagem R$ 0,35. Ordena da menor margem pra maior; vermelho abaixo de 15%, amarelo até 20%, verde a partir de 20%; <b>degrau</b> avisa preço logo acima de R$ 79/100/120/150/200, onde o frete muda de faixa. Filtro <b>Estado do comprador</b> e coluna <b>Estados</b> (pra onde cada anúncio vende) — preenchidos nos meses importados a partir de 23/10.</p>
       <p><b>O que está errado agora</b> — o quadro no topo de toda aba: vendas sem importar, notas faltando, anúncio sem vínculo vendendo, compra lançada em dobro (com botão pra apagar), quantidade fora do padrão, faturamento não conferido com o ML e backup atrasado. Com uma loja escolhida no menu, mostra só os dela. Tudo em dia = faixa verde.</p>
@@ -2256,16 +2257,18 @@ function renderAprovados(){
   const qA=(($('qAprov')||{}).value||'').toLowerCase(); const okQ=p=>!qA||`${(S.produtos[p.pid]||{}).sku||p.pid} ${(S.produtos[p.pid]||{}).nome||''} ${p.empresa||''} ${p.fornecedor||''} ${p.solicitante||''} ${p.vendedor||''}`.toLowerCase().includes(qA);
   const rows=Object.entries(S.pedidos).filter(([id,p])=>(pedACaminho(id,p)||(incRec&&p.status==='recusado'))&&(S.empSel==='Todas'||!S.empSel||p.empresa===S.empSel)&&okQ(p)).sort((a,b)=>(b[1].decidido_em||'').localeCompare(a[1].decidido_em||''));
   if(!rows.length){ t.innerHTML='<tr><td><div class="empty"><b>Nada a caminho.</b><br>Pedido aprovado aparece aqui até alguém marcar 📦 Recebi — aí ele vai pra aba Recebidos e entra no estoque.</div></td></tr>'; return; }
-  let h='<tr><th>Decidido</th><th>Status</th><th>SKU</th><th class="r">Pedida → aprovada</th><th>Empresa</th><th>Solicitante</th><th>Fornecedor</th><th>Vendedor</th><th>Telefone</th><th>Mandado</th><th></th></tr>';
+  let h='<tr><th><input type="checkbox" id="apSelAll" title="marcar todos a caminho"></th><th>Decidido</th><th>Status</th><th>SKU</th><th class="r">Pedida → aprovada</th><th>Empresa</th><th>Solicitante</th><th>Fornecedor</th><th>Vendedor</th><th>Telefone</th><th>Mandado</th><th></th></tr>';
   for(const [id,p] of rows){
     const sku=S.produtos[p.pid]?.sku||p.pid;
     const _d=diasDesde(p.decidido_em), _atr=p.status==='aprovado'&&_d>leadDe(p.pid)+1; const chip=p.status==='aprovado'?`<span class="chip ${_atr?'bad':'warn'}">a caminho · ${_d} d${_atr?' · atrasado':''}</span>`:'<span class="chip bad">recusado</span>';
-    h+=`<tr data-pedid="${esc(id)}"><td class="num">${fmtData((p.decidido_em||'').slice(0,10))}</td><td>${chip}</td><td class="mono">${esc(sku)}</td><td class="r num"><div>${fmt(p.qtd)} → <b>${fmt(p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)}</b></div>${pctHTML(p.pid,p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)}</td><td>${esc(p.empresa||'')}</td><td>${esc(p.solicitante||'')}</td><td>${esc(p.fornecedor||'')}</td><td>${esc(p.vendedor||'')}</td><td class="mono">${esc(p.telefone||'')}</td>
+    h+=`<tr data-pedid="${esc(id)}"><td>${p.status==='aprovado'?`<input type="checkbox" class="ap-sel" ${S.apSel&&S.apSel.has(id)?'checked':''}>`:''}</td><td class="num">${fmtData((p.decidido_em||'').slice(0,10))}</td><td>${chip}</td><td class="mono">${esc(sku)}</td><td class="r num"><div>${fmt(p.qtd)} → <b>${fmt(p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)}</b></div>${pctHTML(p.pid,p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)}</td><td>${esc(p.empresa||'')}</td><td>${esc(p.solicitante||'')}</td><td>${esc(p.fornecedor||'')}</td><td>${esc(p.vendedor||'')}</td><td class="mono">${esc(p.telefone||'')}</td>
       <td>${p.status==='aprovado'?(p.enviado_em?`<span class="chip ok" title="${esc(p.enviado_em)}">✉ ${esc(fmtData(p.enviado_em.slice(0,10)))}</span> <button class="btn sm sec ap-reabrir" title="volta pra lista de pedidos a mandar">↩</button>`:'<span class="chip warn">a mandar</span>'):''}</td>
       <td style="white-space:nowrap">${p.status==='aprovado'?'<button class="btn sm ap-receb" title="chegou: entra no estoque e sai do a caminho">📦 Recebi</button> <button class="btn sm sec ap-msg">✉ só este</button> ':''}<button class="btn sm sec ap-edit" title="editar quantidade / fornecedor">✎</button> <button class="btn sm sec ap-del" title="excluir este pedido (e a entrada que ele gerou)">🗑</button></td></tr>`;
   }
-  t.innerHTML=h;
+  t.innerHTML=h; apSelAtualiza();
 }
+function apSelAtualiza(){ S.apSel=S.apSel||new Set(); const vis=[...document.querySelectorAll('#tblAprov .ap-sel')]; const ids=new Set(vis.map(c=>c.closest('tr').dataset.pedid)); for(const id of [...S.apSel]) if(!ids.has(id)) S.apSel.delete(id); const n=S.apSel.size; const b=document.getElementById('apRecebTodos'); if(b){ b.hidden=!n; b.textContent=`📦 Recebi os marcados (${n})`; } const all=document.getElementById('apSelAll'); if(all){ all.checked=vis.length>0&&vis.every(c=>c.checked); } }
+async function receberPedido(id,p){ const qa=+(p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)||0, hoje=new Date().toISOString().slice(0,10); const jaNota=gemeoEntrada(p.pid,p.empresa,qa,hoje,'nota'); if(!jaNota) await S.db.collection('entradas').add({pid:p.pid, qtd:qa, empresa:p.empresa, data:hoje, forn:p.fornecedor||'Pedido', nf:'', obs:`Recebido · pedido de ${p.solicitante||'—'}${p.vendedor?' · vendedor '+p.vendedor:''} (→ ${p.empresa}) [ped:${id}]`, criado:new Date().toISOString()}); await pedWrite(id,Object.assign({},p,{status:'recebido', recebido_em:new Date().toISOString(), qtd_recebida:qa})); return !!jaNota; }
 function fornPessoa(nomeForn, lista){ const k=fornMatch(nomeForn); const v=(lista||[]).map(p=>p.vendedor||fornDe(p.pid).vendedor||'').find(x=>x) || (k&&S.fornCat[k]&&S.fornCat[k].vendedor) || ''; return v; }
 function pedMsgTexto(p){
   const pr=S.produtos[p.pid]||{};
@@ -2300,15 +2303,23 @@ document.addEventListener('input', e=>{ const el=e.target; if(!el.id&&!el.classL
 });
 document.addEventListener('change', async e=>{ if(e.target.id!=='cpDias') return; const d=Math.max(1,Math.min(60,Math.round(Number(e.target.value)||5))); S.compraDias=d; try{ if(typeof SUPA!=='undefined'&&SUPA&&!needDb()) await SUPA.from('config').upsert({k:'compra_dias', v:{dias:d}}); }catch(_){ } renderPedidos(); });
 document.addEventListener('input', e=>{ const el=e.target; if(!el.classList||!(el.classList.contains('vi-fator')||el.classList.contains('vi-prod'))) return; const d=el.closest('.iten'); if(!d) return; const pid=d.querySelector('.vi-prod')?.value, f=d.querySelector('.vi-fator')?.value, l=d.querySelector('.vi-leitura'); if(l) l.textContent=(pid&&f&&S.produtos[pid])?fatorTxt(pid,f):'em folhas/peças por venda'; });
+document.addEventListener('change', e=>{ const el=e.target; if(el.id==='apSelAll'){ S.apSel=S.apSel||new Set(); for(const c of document.querySelectorAll('#tblAprov .ap-sel')){ c.checked=el.checked; const id=c.closest('tr').dataset.pedid; el.checked?S.apSel.add(id):S.apSel.delete(id); } apSelAtualiza(); return; } if(el.classList&&el.classList.contains('ap-sel')){ S.apSel=S.apSel||new Set(); const id=el.closest('tr').dataset.pedid; el.checked?S.apSel.add(id):S.apSel.delete(id); apSelAtualiza(); } });
 document.addEventListener('click', async e=>{
+  const rt=e.target.closest('#apRecebTodos');
+  if(rt){ if(needDb()) return; const ids=[...(S.apSel||[])].filter(id=>S.pedidos[id]&&S.pedidos[id].status==='aprovado'); if(!ids.length) return;
+    const m=embDe; const lista=ids.map(id=>{ const p=S.pedidos[id]; const qa=+(p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)||0; const e2=m(p.pid); return `${p.empresa} · ${(S.produtos[p.pid]||{}).sku||p.pid} · ${fmt(qa/(e2.mult||1))} ${e2.plural||'un'}`; }).join('\n');
+    if(!window.confirm(`Marcar ${ids.length} pedido(s) como recebido?\n\n${lista}\n\nCada um entra no estoque da sua loja com a data de hoje.`)) return;
+    rt.disabled=true; rt.textContent='recebendo…'; let ok=0, jaN=0; const erros=[];
+    for(const id of ids){ try{ if(await receberPedido(id,S.pedidos[id])) jaN++; ok++; S.apSel.delete(id); }catch(err){ erros.push(`${(S.produtos[S.pedidos[id].pid]||{}).sku||S.pedidos[id].pid} (${S.pedidos[id].empresa}): ${err.message||err}`); } }
+    try{ if(typeof loadTable==='function') await loadTable('entradas'); }catch(_){ }
+    toast(`📦 ${ok} pedido(s) recebido(s)${jaN?' · '+jaN+' já tinham nota lançada (não somei de novo)':''}${erros.length?' · '+erros.length+' com erro':''}`); if(erros.length) alert('Não consegui receber:\n'+erros.join('\n'));
+    render(); return; }
   const rcb=e.target.closest('.ap-receb');
   if(rcb){ const id=rcb.closest('tr').dataset.pedid; const p=S.pedidos[id]; if(!p||needDb()) return;
     const qa=+(p.qtd_aprovada!=null?p.qtd_aprovada:p.qtd)||0, hoje=new Date().toISOString().slice(0,10);
     rcb.disabled=true; rcb.textContent='recebendo…';
     try{
-      const jaNota=gemeoEntrada(p.pid,p.empresa,qa,hoje,'nota');
-      if(!jaNota) await S.db.collection('entradas').add({pid:p.pid, qtd:qa, empresa:p.empresa, data:hoje, forn:p.fornecedor||'Pedido', nf:'', obs:`Recebido · pedido de ${p.solicitante||'—'}${p.vendedor?' · vendedor '+p.vendedor:''} (→ ${p.empresa}) [ped:${id}]`, criado:new Date().toISOString()});
-      await pedWrite(id,Object.assign({},p,{status:'recebido', recebido_em:new Date().toISOString(), qtd_recebida:qa}));
+      const jaNota=await receberPedido(id,p);
       if(typeof loadTable==='function') await loadTable('entradas');
       toast(jaNota?'📦 Recebido — a nota dessa compra já estava lançada, não somei de novo':'📦 Recebido — entrou no estoque');
       render();
